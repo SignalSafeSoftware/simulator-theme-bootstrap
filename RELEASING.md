@@ -1,3 +1,7 @@
+# Security tooling patch 0.13.7
+
+Use immutable tag `v0.13.7` after required checks pass. This release patches development dependencies and preserves all runtime CSS and appearance bytes. The normal trusted-publishing workflow and archive verification remain required.
+
 # Releases
 
 ## Current npm publishing: GitHub Actions OIDC
