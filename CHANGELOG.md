@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.7 — 2026-12-03
+
+- Patch development command-spawning and pattern-matching dependencies, including the pinned coverage-tool overrides.
+- Preserve every shared CSS and appearance module byte.
+
 ## 0.13.6 — 2026-11-23
 
 - Publish npm releases through GitHub Actions OIDC trusted publishing.

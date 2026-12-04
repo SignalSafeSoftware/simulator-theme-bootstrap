@@ -1,6 +1,6 @@
 {
   "name": "@signalsafe/simulator-theme-bootstrap",
-  "version": "0.13.6",
+  "version": "0.13.7",
   "type": "module",
   "description": "Bootstrap-token simulator theme for @signalsafe/simulator-device and @signalsafe/simulator-react semantic classes.",
   "license": "MIT",
@@ -68,8 +68,8 @@
     "@signalsafe/simulator-theme-bootstrap": "0.13.5",
     "c8": {
       "test-exclude@8.0.0": {
-        "glob": "14.0.6",
-        "minimatch": "11.0.7"
+        "glob": "14.0.7",
+        "minimatch": "11.0.10"
       }
     }
   }
