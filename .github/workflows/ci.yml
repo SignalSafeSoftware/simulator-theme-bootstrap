@@ -16,6 +16,7 @@ env:
 
 jobs:
     checks:
+        timeout-minutes: 30
         name: Checks (Node ${{ matrix.node-version }})
         runs-on: ubuntu-latest
         strategy:
@@ -36,6 +37,7 @@ jobs:
               run: npm run publish:dry-run
 
     smoke-package:
+        timeout-minutes: 30
         name: Smoke package (Node ${{ matrix.node-version }})
         needs: [checks]
         runs-on: ubuntu-latest
@@ -54,6 +56,7 @@ jobs:
               run: npm run smoke:package
 
     email-layout:
+        timeout-minutes: 30
         name: Email layout (Chromium, Node 24)
         runs-on: ubuntu-24.04
         steps:
@@ -69,6 +72,7 @@ jobs:
               run: npm run test:layout
 
     scan:
+        timeout-minutes: 30
         name: SonarCloud scan
         if: |
             github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
@@ -101,6 +105,7 @@ jobs:
                   SONAR_TOKEN: ${{ secrets.PACKAGES_SONAR_TOKEN }}
 
     publish:
+        timeout-minutes: 30
         permissions:
           contents: read
           id-token: write
