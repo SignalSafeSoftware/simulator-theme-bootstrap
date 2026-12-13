@@ -56,3 +56,39 @@ OIDC credentials. A successful tagged OIDC publication was verified during the
 November 2026 migration. npm publishing jobs do not read `NPM_TOKEN` or
 `NODE_AUTH_TOKEN` secrets. Keep registry-install credentials separate from
 publishing and never restore a permanent publish token as a fallback.
+
+## Complete dependency verification
+
+The existing required `SonarCloud scan` context requires every existing package
+matrix, the real Chromium email flow, and `Full dependency advisory audit` to
+succeed. Failed or skipped prerequisites fail the scan explicitly. The audit uses
+npm 11.21.2 with the complete root lock, all severity levels and development,
+optional and peer scopes, including non-host platform entries. The repository
+has one manifest/lock and no Python project or nested package. Existing GitHub
+Dependency review policy and publication/fork boundaries remain unchanged.
+A local npm result does not establish Sonar vulnerability, malicious-package or
+license-risk status; final provider inventories remain required.
+
+## Picomatch review evidence — 2026-12-13
+
+The root lock selects Picomatch 4.0.7 through development Vite 8.3.8 and
+tinyglobby/fdir. The active
+[CVE-2026-138148](https://github.com/advisories/GHSA-xf29-59h2-f9gj)
+has no identified released fix; the registry latest remains 4.0.7. npm currently
+reports no advisories, which does not resolve this separate provider finding.
+The normal installed theme artifact has no dependency on Picomatch. Tests build
+trusted checked-in fixture files with Vite's programmatic production builder;
+the browser fixture server is a separate Node HTTP server bound to 127.0.0.1
+that serves only an in-memory CSS map, HTML fixture and built script. It does not
+run Vite's development file-serving/fsDenyGlob path. Scenario content remains
+browser data and never controls filesystem names, glob patterns or archive
+extraction. Development scope alone is not a safe disposition; final independent
+review and the authorized provider disposition remain required.
+Re-review on a maintained patch, untrusted filesystem/archive input, a new Vite
+dev server, changes to server exposure/serving paths or runtime dependencies.
+
+The separate
+[CVE-2026-112366](https://github.com/advisories/GHSA-fc5q-39xc-vjpf)
+was withdrawn as not a security issue. Its FalsePositive review is separate from
+the active advisory; preserve historical fixed risks and the existing license
+policy.
