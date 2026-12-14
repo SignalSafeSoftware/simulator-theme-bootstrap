@@ -1,0 +1,4 @@
+{
+  "reports": ["coverage/lcov.info", "coverage/sonar-policy.xml"],
+  "nonExecutable": {}
+}

@@ -36,6 +36,14 @@ jobs:
             - name: Dry-run pack
               run: npm run publish:dry-run
 
+            - name: Install the immutable graph for native coverage
+              if: matrix.node-version == '22' || matrix.node-version == '24'
+              run: npm ci --ignore-scripts
+
+            - name: Require every executable native counter
+              if: matrix.node-version == '22' || matrix.node-version == '24'
+              run: npm run test:coverage
+
     smoke-package:
         timeout-minutes: 30
         name: Smoke package (Node ${{ matrix.node-version }})
@@ -52,8 +60,12 @@ jobs:
               with:
                   node-version: ${{ matrix.node-version }}
 
-            - name: Smoke-test packed artifact
-              run: npm run smoke:package
+            - name: Smoke-test the normal packed artifact
+              run: |
+                  mkdir -p "$RUNNER_TEMP/theme-package"
+                  npm pack --pack-destination "$RUNNER_TEMP/theme-package"
+                  tar -xf "$RUNNER_TEMP/theme-package/"*.tgz -C "$RUNNER_TEMP/theme-package"
+                  node scripts/smoke-package.mjs "$RUNNER_TEMP/theme-package/package"
 
     email-layout:
         timeout-minutes: 30
@@ -68,8 +80,12 @@ jobs:
               run: npm ci --ignore-scripts
             - name: Install the pinned Playwright default Chromium
               run: node node_modules/playwright/cli.js install --with-deps chromium --only-shell
-            - name: Verify actual Device email flow and scroll reachability
-              run: npm run test:layout
+            - name: Verify actual Device email flow and scroll reachability using packed CSS
+              run: |
+                  mkdir -p "$RUNNER_TEMP/theme-package"
+                  npm pack --pack-destination "$RUNNER_TEMP/theme-package"
+                  tar -xf "$RUNNER_TEMP/theme-package/"*.tgz -C "$RUNNER_TEMP/theme-package"
+                  EMAIL_LAYOUT_THEME_ROOT="$RUNNER_TEMP/theme-package/package" npm run test:layout
 
     dependency-audit:
         timeout-minutes: 15
@@ -121,12 +137,85 @@ jobs:
                   test -f coverage/lcov.info
                   grep '^SF:appearance.js$' coverage/lcov.info
 
+            - uses: actions/setup-python@v6
+              with:
+                  python-version: "3.13"
+
+            - name: Cover and validate the shared completion verifier
+              env:
+                  COVERAGE_FILE: ${{ runner.temp }}/sonar-policy.coverage
+              run: |
+                  python3 -m venv "$RUNNER_TEMP/sonar-policy"
+                  "$RUNNER_TEMP/sonar-policy/bin/python" -m pip install --require-hashes -r .codex/skills/sonar-code-audit/requirements.txt
+                  "$RUNNER_TEMP/sonar-policy/bin/python" -m coverage run --rcfile=/dev/null --branch --source=.codex/skills/sonar-code-audit/scripts --omit='*/test_verify_sonar.py' -m unittest discover -s .codex/skills/sonar-code-audit/scripts -p test_verify_sonar.py
+                  "$RUNNER_TEMP/sonar-policy/bin/python" -m coverage report --rcfile=/dev/null --fail-under=100
+                  "$RUNNER_TEMP/sonar-policy/bin/python" -m coverage xml --rcfile=/dev/null -o coverage/sonar-policy.xml
+
+            - name: Validate native coverage ownership before analysis
+              env:
+                  PYTHONPATH: .codex/skills/sonar-code-audit/scripts
+              run: python3 -c 'from pathlib import Path; from verify_sonar import coverage_inventory; coverage_inventory(Path.cwd(), Path("sonar-coverage.json"))'
+
+            - name: Record the actual checkout and prevent historical tag analysis
+              id: checkout
+              env:
+                  DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+              run: |
+                  revision=$(git rev-parse HEAD)
+                  echo "revision=$revision" >> "$GITHUB_OUTPUT"
+                  node scripts/verify-release.mjs "$revision" "$(git rev-parse "origin/$DEFAULT_BRANCH")"
+
             - name: SonarCloud scan
               uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
               with:
-                  args: -Dsonar.qualitygate.wait=true
+                  args: >-
+                      -Dsonar.qualitygate.wait=true
+                      -Dsonar.scm.revision=${{ steps.checkout.outputs.revision }}
+                      ${{ github.event_name == 'pull_request' && format('-Dsonar.pullrequest.key={0}', github.event.pull_request.number) || format('-Dsonar.branch.name={0}', github.ref_type == 'tag' && github.event.repository.default_branch || github.ref_name) }}
               env:
                   SONAR_TOKEN: ${{ secrets.PACKAGES_SONAR_TOKEN }}
+
+            - name: Require complete exact-analysis findings, risk and coverage evidence
+              env:
+                  SONAR_TOKEN: ${{ secrets.PACKAGES_SONAR_TOKEN }}
+                  SONAR_READ_TOKEN: ${{ secrets.SONAR_READ_TOKEN }}
+                  PR_NUMBER: ${{ github.event.pull_request.number }}
+                  DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+                  ANALYSIS_BRANCH: ${{ github.ref_type == 'tag' && github.event.repository.default_branch || github.ref_name }}
+                  REVISION: ${{ steps.checkout.outputs.revision }}
+              run: |
+                  scope=(--branch "$ANALYSIS_BRANCH")
+                  if [ -n "$PR_NUMBER" ]; then scope=(--pull-request "$PR_NUMBER"); fi
+                  python3 .codex/skills/sonar-code-audit/scripts/verify_sonar.py --project SignalSafeSoftware_simulator-theme-bootstrap "${scope[@]}" --default-branch "$DEFAULT_BRANCH" --revision "$REVISION"
+
+            - uses: actions/upload-artifact@v7
+              if: always()
+              with:
+                  name: sonar-verification
+                  path: |
+                      sonar-verification.json
+                      coverage/
+                  if-no-files-found: error
+
+    completion:
+        name: Complete package verification
+        if: always()
+        needs: [checks, smoke-package, email-layout, dependency-audit, scan]
+        runs-on: ubuntu-latest
+        steps:
+            - name: Require complete trusted analysis and all owning checks
+              env:
+                  CHECKS: ${{ needs.checks.result }}
+                  SMOKE: ${{ needs.smoke-package.result }}
+                  BROWSER: ${{ needs.email-layout.result }}
+                  AUDIT: ${{ needs.dependency-audit.result }}
+                  SONAR: ${{ needs.scan.result }}
+              run: |
+                  test "$CHECKS" = success
+                  test "$SMOKE" = success
+                  test "$BROWSER" = success
+                  test "$AUDIT" = success
+                  test "$SONAR" = success
 
     publish:
         timeout-minutes: 30
@@ -134,12 +223,10 @@ jobs:
           contents: read
           id-token: write
         name: Publish
-        needs: [checks, scan, smoke-package, email-layout]
+        needs: [completion]
         if: |
             startsWith(github.ref, 'refs/tags/v') &&
-            needs.checks.result == 'success' &&
-            needs.smoke-package.result == 'success' &&
-            needs.email-layout.result == 'success'
+            needs.completion.result == 'success'
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v7
@@ -152,16 +239,6 @@ jobs:
               run: npm install --global npm@11.21.2 --ignore-scripts
             - name: Verify artifact before publish
               run: npm run smoke:package
-
-            - name: Verify release tag matches package version
-              run: |
-                  node --input-type=module <<'NODE'
-                  import assert from 'node:assert/strict';
-                  import { readFileSync } from 'node:fs';
-                  const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
-                  assert.equal(process.env.GITHUB_REF, `refs/tags/v${pkg.version}`, 'Release tag must match package.json version');
-                  console.log(pkg.name, pkg.version, process.env.GITHUB_REF);
-                  NODE
 
             - name: Publish to npm
               run: npm publish --access public --ignore-scripts

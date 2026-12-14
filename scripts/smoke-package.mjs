@@ -143,6 +143,6 @@ export async function smokePackage(packageRoot = root) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-    await smokePackage();
+    await smokePackage(process.argv[2] ?? root);
     console.log('simulator-theme-bootstrap smoke:package OK');
 }

@@ -32,6 +32,10 @@ test('package checker and its real CLI accept the supported published theme', as
         execFileSync(process.execPath, ['scripts/smoke-package.mjs'], { cwd: root, encoding: 'utf8' }),
         /smoke:package OK/,
     );
+    assert.match(
+        execFileSync(process.execPath, ['scripts/smoke-package.mjs', root], { cwd: root, encoding: 'utf8' }),
+        /smoke:package OK/,
+    );
 });
 
 test('packaging rejects empty styles and omitted stylesheet imports', async () => {
