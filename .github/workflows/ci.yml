@@ -154,7 +154,7 @@ jobs:
                   test -f coverage/lcov.info
                   grep '^SF:appearance.js$' coverage/lcov.info
 
-            - uses: actions/setup-python@v6
+            - uses: actions/setup-python@v7
               with:
                   python-version: "3.13"
 
