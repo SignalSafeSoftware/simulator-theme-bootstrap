@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "repository": "SignalSafeSoftware/simulator-theme-bootstrap",
+  "publishers": [
+    {
+      "registry": "npm",
+      "package": "@signalsafe/simulator-theme-bootstrap",
+      "owner": "SignalSafeSoftware",
+      "repository": "simulator-theme-bootstrap",
+      "workflow": "ci.yml",
+      "environment": null,
+      "permissions": [
+        "createPackage",
+        "createStagedPackage"
+      ]
+    }
+  ],
+  "workflowPolicy": {
+    "sourceGateJob": "publishing-policy",
+    "inventoryGateJob": "publishing-inventory",
+    "workflows": [
+      "ci.yml"
+    ],
+    "publishers": [
+      {
+        "registry": "npm",
+        "package": "@signalsafe/simulator-theme-bootstrap",
+        "manifest": "package.json",
+        "workflow": "ci.yml",
+        "job": "publish"
+      }
+    ],
+    "completionJobs": {
+      "ci.yml": [
+        "checks"
+      ]
+    },
+    "nonPublishingOidcJobs": {}
+  }
+}
