@@ -65,7 +65,7 @@ jobs:
                   mkdir -p "$RUNNER_TEMP/theme-package"
                   npm pack --pack-destination "$RUNNER_TEMP/theme-package"
                   tar -xf "$RUNNER_TEMP/theme-package/"*.tgz -C "$RUNNER_TEMP/theme-package"
-                  node scripts/smoke-package.mjs "$RUNNER_TEMP/theme-package/package"
+                  node scripts/smoke-package.mjs --packed
 
     email-layout:
         timeout-minutes: 30

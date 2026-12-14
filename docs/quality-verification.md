@@ -23,6 +23,10 @@ as fabricated line/branch coverage or omitted from Sonar inspection.
 
 The packed-artifact smoke matrices inspect the normal `npm pack` extraction,
 including its appearance exports, declarations, CSS imports, tokens and contrast.
+The CLI accepts only the checkout or `--packed`, which uses the workflow-owned
+`RUNNER_TEMP/theme-package/package` directory. Package reads and the appearance
+import require canonical regular files inside that root and reject symbolic
+links; command arguments cannot select an arbitrary filesystem tree.
 The browser integration also reads CSS from this normal archive, across 320/430
 pixel widths, normal/200% text and approved/stress message contents. These checks
 do not establish that a new version has been published or adopted by hosts.
