@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,23 +34,38 @@ const required = [
     'src/modals.css',
 ];
 
+function packagePath(packageRoot, file) {
+    const path = join(packageRoot, file);
+    const canonical = realpathSync(path);
+    if (!canonical.startsWith(packageRoot + sep) || canonical !== path) {
+        throw new Error('Package files must stay within the package without symbolic links');
+    }
+    if (!statSync(canonical).isFile()) {
+        throw new Error('Expected a regular package file');
+    }
+    return canonical;
+}
+
+function readPackageFile(packageRoot, file) {
+    return readFileSync(packagePath(packageRoot, file), 'utf8');
+}
+
 function checkStyles(packageRoot) {
     for (const file of required) {
-        const path = join(packageRoot, file);
-        const content = readFileSync(path, 'utf8');
+        const content = readPackageFile(packageRoot, file);
         if (content.trim().length === 0) {
             throw new Error(`Expected non-empty CSS file: ${file}`);
         }
     }
 
-    const entry = readFileSync(join(packageRoot, 'styles.css'), 'utf8');
+    const entry = readPackageFile(packageRoot, 'styles.css');
     for (const file of required.slice(1)) {
         if (!entry.includes(file.replace('src/', './src/'))) {
             throw new Error(`styles.css must import ${file}`);
         }
     }
 
-    const tokens = readFileSync(join(packageRoot, 'src/tokens.css'), 'utf8');
+    const tokens = readPackageFile(packageRoot, 'src/tokens.css');
     for (const token of [
         '--simulator-screen-header-min-height',
         '--simulator-compose-action-size',
@@ -63,8 +78,8 @@ function checkStyles(packageRoot) {
         }
     }
 
-    const chrome = readFileSync(join(packageRoot, 'src/apps/screen-chrome.css'), 'utf8');
-    const history = readFileSync(join(packageRoot, 'src/apps/phone-history.css'), 'utf8');
+    const chrome = readPackageFile(packageRoot, 'src/apps/screen-chrome.css');
+    const history = readPackageFile(packageRoot, 'src/apps/phone-history.css');
     for (const hook of [
         '.simulator-screen__header-row',
         '.simulator-email__compose-action',
@@ -120,9 +135,9 @@ function checkContrast(tokens) {
 }
 
 async function checkAppearance(packageRoot, tokens) {
-    const manifest = JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8'));
+    const manifest = JSON.parse(readPackageFile(packageRoot, 'package.json'));
     for (const file of ['appearance.js', 'appearance.d.ts']) {
-        if (!manifest.files.includes(file) || !readFileSync(join(packageRoot, file), 'utf8').trim()) {
+        if (!manifest.files.includes(file) || !readPackageFile(packageRoot, file).trim()) {
             throw new Error(`Appearance package artifact missing: ${file}`);
         }
     }
@@ -130,19 +145,36 @@ async function checkAppearance(packageRoot, tokens) {
     if (appearanceExport?.types !== './appearance.d.ts' || appearanceExport?.import !== './appearance.js') {
         throw new Error('Appearance must have explicit runtime and type exports.');
     }
-    const appearance = await import(pathToFileURL(join(packageRoot, 'appearance.js')).href);
+    const appearance = await import(pathToFileURL(packagePath(packageRoot, 'appearance.js')).href);
     if (appearance.appearanceStyle(appearance.defaultAppearance)['--simulator-bg'] !== token(tokens, 'simulator-bg')) {
         throw new Error('Runtime and CSS appearance defaults must agree.');
     }
 }
 
-export async function smokePackage(packageRoot = root) {
+export async function smokePackage(directory = root) {
+    const requested = resolve(directory);
+    if (!lstatSync(requested).isDirectory()) {
+        throw new Error('Expected a package directory without a symbolic link');
+    }
+    const packageRoot = realpathSync(requested);
     const tokens = checkStyles(packageRoot);
     checkContrast(tokens);
     await checkAppearance(packageRoot, tokens);
 }
 
+function cliPackageRoot(args) {
+    if (args.length === 0) return root;
+    if (args.length !== 1 || args[0] !== '--packed') {
+        throw new Error('Use no arguments for the checkout or --packed for the runner-owned archive');
+    }
+    const temporary = process.env.RUNNER_TEMP;
+    if (!temporary || !isAbsolute(temporary)) {
+        throw new Error('Packed verification requires an absolute RUNNER_TEMP directory');
+    }
+    return join(temporary, 'theme-package', 'package');
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-    await smokePackage();
+    await smokePackage(cliPackageRoot(process.argv.slice(2)));
     console.log('simulator-theme-bootstrap smoke:package OK');
 }

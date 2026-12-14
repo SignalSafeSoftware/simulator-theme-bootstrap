@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -19,7 +19,7 @@ async function withPackage(change, expected) {
             const path = join(fixture, file);
             writeFileSync(path, update(readFileSync(path, 'utf8')));
         };
-        change(edit);
+        change(edit, fixture);
         await assert.rejects(smokePackage(fixture), expected);
     } finally {
         rmSync(fixture, { recursive: true, force: true });
@@ -32,6 +32,57 @@ test('package checker and its real CLI accept the supported published theme', as
         execFileSync(process.execPath, ['scripts/smoke-package.mjs'], { cwd: root, encoding: 'utf8' }),
         /smoke:package OK/,
     );
+});
+
+test('packed CLI uses only its runner-owned directory and rejects unsupported arguments', () => {
+    const temporary = mkdtempSync(join(tmpdir(), 'theme-runner-contract-'));
+    const env = { ...process.env, RUNNER_TEMP: temporary };
+    try {
+        const packed = join(temporary, 'theme-package', 'package');
+        mkdirSync(packed, { recursive: true });
+        for (const file of ['src', 'styles.css', 'appearance.js', 'appearance.d.ts', 'package.json']) {
+            cpSync(join(root, file), join(packed, file), { recursive: true });
+        }
+        assert.match(execFileSync(process.execPath, ['scripts/smoke-package.mjs', '--packed'], { cwd: root, env, encoding: 'utf8' }), /smoke:package OK/);
+        for (const args of [['unsupported-mode'], ['--packed', 'extra']]) {
+            assert.throws(() => execFileSync(process.execPath, ['scripts/smoke-package.mjs', ...args], { cwd: root, env, stdio: 'pipe' }), /Use no arguments/);
+        }
+        for (const value of [undefined, 'relative-directory']) {
+            if (value === undefined) delete env.RUNNER_TEMP;
+            else env.RUNNER_TEMP = value;
+            assert.throws(() => execFileSync(process.execPath, ['scripts/smoke-package.mjs', '--packed'], { cwd: root, env, stdio: 'pipe' }), /absolute RUNNER_TEMP/);
+        }
+    } finally {
+        rmSync(temporary, { recursive: true, force: true });
+    }
+});
+
+test('package inspection rejects non-directory roots and non-file inputs', async () => {
+    await assert.rejects(smokePackage(join(root, 'appearance.js')), /package directory/);
+    await withPackage((edit, fixture) => {
+        rmSync(join(fixture, 'src/nav.css'));
+        mkdirSync(join(fixture, 'src/nav.css'));
+    }, /regular package file/);
+});
+
+test('package roots and inspected files cannot redirect through symbolic links', async () => {
+    const temporary = mkdtempSync(join(tmpdir(), 'theme-boundary-contract-'));
+    try {
+        const link = join(temporary, 'linked-package');
+        symlinkSync(root, link, 'dir');
+        await assert.rejects(smokePackage(link), /package directory/);
+        await assert.rejects(smokePackage(link + '/'), /package directory/);
+        const control = join(temporary, 'control.css');
+        writeFileSync(control, '/* boundary control */');
+        for (const target of [control, 'tokens.css']) {
+            await withPackage((edit, fixture) => {
+                rmSync(join(fixture, 'src/nav.css'));
+                symlinkSync(target, join(fixture, 'src/nav.css'));
+            }, /must stay within the package without symbolic links/);
+        }
+    } finally {
+        rmSync(temporary, { recursive: true, force: true });
+    }
 });
 
 test('packaging rejects empty styles and omitted stylesheet imports', async () => {

@@ -33,7 +33,7 @@
     "smoke:package": "node scripts/smoke-package.mjs",
     "publish:dry-run": "npm pack --dry-run",
     "test": "node --test tests/*.test.mjs",
-    "test:coverage": "c8 --all --include=appearance.js --include=scripts/smoke-package.mjs --per-file --check-coverage --lines=100 --branches=100 --functions=100 --statements=100 --reporter=text --reporter=lcov node --test tests/*.test.mjs",
+    "test:coverage": "c8 --all --include=appearance.js --include=scripts/*.mjs --per-file --check-coverage --lines=100 --branches=100 --functions=100 --statements=100 --reporter=text --reporter=lcov node --test tests/*.test.mjs",
     "test:layout": "node --test tests/email-layout.browser.mjs",
     "audit:dependencies": "npm audit --package-lock-only --audit-level=info --include=dev --include=optional --include=peer --json"
   },

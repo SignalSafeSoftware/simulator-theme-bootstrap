@@ -1,2 +1,7 @@
 node_modules
 coverage/
+__pycache__/
+.mypy_cache/
+.ruff_cache/
+.scannerwork/
+sonar-verification.json

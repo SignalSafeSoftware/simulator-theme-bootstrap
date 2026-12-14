@@ -69,6 +69,14 @@ Dependency review policy and publication/fork boundaries remain unchanged.
 A local npm result does not establish Sonar vulnerability, malicious-package or
 license-risk status; final provider inventories remain required.
 
+The scan now imports native JavaScript and shared Python verifier coverage,
+validates the complete tracked executable-file inventory, passes the actual
+checkout revision explicitly and requires paginated detailed dependency risks
+including Accepted. All unavailable evidence fails the scan. The combined
+`Complete package verification` job preserves every existing required context
+and also gates the existing tag-only publisher. See
+[package verification](../docs/quality-verification.md) for exact scope.
+
 ## Picomatch review evidence — 2026-12-13
 
 The root lock selects Picomatch 4.0.7 through development Vite 8.3.8 and
